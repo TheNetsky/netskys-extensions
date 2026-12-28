@@ -36,7 +36,7 @@ import { URLBuilder } from './MangaHereHelper'
 const MH_DOMAIN = 'https://www.mangahere.cc'
 
 export const MangaHereInfo: SourceInfo = {
-    version: '3.0.5',
+    version: '3.0.6',
     name: 'MangaHere',
     icon: 'icon.png',
     author: 'Netsky',
@@ -72,11 +72,11 @@ export class MangaHere implements SearchResultsProviding, MangaProviding, Chapte
         }
     });
 
-    getMangaShareUrl(mangaId: string): string { return `${MH_DOMAIN}/manga/${mangaId}` }
+    getMangaShareUrl(mangaId: string): string { return `${MH_DOMAIN}/manga/${mangaId}/` }
 
     async getMangaDetails(mangaId: string): Promise<SourceManga> {
         const request = App.createRequest({
-            url: `${MH_DOMAIN}/manga/${mangaId}`,
+            url: `${MH_DOMAIN}/manga/${mangaId}/`,
             method: 'GET'
         })
 
@@ -87,7 +87,7 @@ export class MangaHere implements SearchResultsProviding, MangaProviding, Chapte
 
     async getChapters(mangaId: string): Promise<Chapter[]> {
         const request = App.createRequest({
-            url: `${MH_DOMAIN}/manga/${mangaId}`,
+            url: `${MH_DOMAIN}/manga/${mangaId}/`,
             method: 'GET'
         })
 
@@ -124,13 +124,13 @@ export class MangaHere implements SearchResultsProviding, MangaProviding, Chapte
 
         switch (homepageSectionId) {
             case 'hot_release':
-                param = 'hot'
+                param = 'hot/'
                 break
             case 'new_manga':
                 param = `directory/${page}.htm?news`
                 break
             case 'latest_updates':
-                param = `latest/${page}`
+                param = `latest/${page}/`
                 break
             default:
                 throw new Error(`Invalid homeSectionId | ${homepageSectionId}`)

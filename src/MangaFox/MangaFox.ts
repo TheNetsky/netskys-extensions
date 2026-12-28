@@ -36,7 +36,7 @@ import { URLBuilder } from './MangaFoxHelper'
 const FF_DOMAIN = 'https://fanfox.net'
 
 export const MangaFoxInfo: SourceInfo = {
-    version: '3.0.6',
+    version: '3.0.7',
     name: 'MangaFox',
     icon: 'icon.png',
     author: 'Netsky',
@@ -72,11 +72,11 @@ export class MangaFox implements SearchResultsProviding, MangaProviding, Chapter
         }
     });
 
-    getMangaShareUrl(mangaId: string): string { return `${FF_DOMAIN}/manga/${mangaId}` }
+    getMangaShareUrl(mangaId: string): string { return `${FF_DOMAIN}/manga/${mangaId}/` }
 
     async getMangaDetails(mangaId: string): Promise<SourceManga> {
         const request = App.createRequest({
-            url: `${FF_DOMAIN}/manga/${mangaId}`,
+            url: `${FF_DOMAIN}/manga/${mangaId}/`,
             method: 'GET'
         })
 
@@ -87,7 +87,7 @@ export class MangaFox implements SearchResultsProviding, MangaProviding, Chapter
 
     async getChapters(mangaId: string): Promise<Chapter[]> {
         const request = App.createRequest({
-            url: `${FF_DOMAIN}/manga/${mangaId}`,
+            url: `${FF_DOMAIN}/manga/${mangaId}/`,
             method: 'GET'
         })
 
@@ -124,7 +124,7 @@ export class MangaFox implements SearchResultsProviding, MangaProviding, Chapter
 
         switch (homepageSectionId) {
             case 'hot_release':
-                param = 'hot'
+                param = 'hot/'
                 break
             case 'new_manga':
                 param = `directory/${page}.html?news`

@@ -11,12 +11,20 @@ import {
 
 import { CheerioAPI } from 'cheerio'
 
+// The site gives cover images as http:// (or protocol-relative) URLs, which iOS App Transport Security
+// blocks. The image CDNs serve the same files over https.
+const secureUrl = (src: string | undefined): string => {
+    const url = (src ?? '').trim()
+    if (url.startsWith('//')) return `https:${url}`
+    return url.replace(/^http:\/\//i, 'https://')
+}
+
 export const parseMangaDetails = ($: CheerioAPI, mangaId: string): SourceManga => {
     const section = $('.detail-info')
 
     const title = $('span.detail-info-right-title-font', section).text().trim()
     const author = $('p.detail-info-right-say a', section).text().trim()
-    const image = $('.detail-info-cover-img', $('.detail-info-cover')).attr('src') ?? ''
+    const image = secureUrl($('.detail-info-cover-img', $('.detail-info-cover')).attr('src'))
     const description = $('p.fullcontent').text().trim()
 
     const arrayTags: Tag[] = []
@@ -118,7 +126,7 @@ export const parseChapterDetails = async ($: CheerioAPI, mangaId: string, chapte
         const secretKeyEnd = deobfuscatedScript.indexOf(';')
 
         const secretKeyResultScript = deobfuscatedScript.substring(secretKeyStart, secretKeyEnd).trim()
-        let secretKey = eval(secretKeyResultScript).toString()
+        const secretKey = eval(secretKeyResultScript).toString()
 
         const chapterIdStartLoc = $.html().indexOf('chapterid')
         const numericChapterId = $.html().substring(chapterIdStartLoc + 11, $.html().indexOf(';', chapterIdStartLoc)).trim()
@@ -128,9 +136,9 @@ export const parseChapterDetails = async ($: CheerioAPI, mangaId: string, chapte
 
         const pageBase = url.substring(0, url.lastIndexOf('/'))
 
-        for (let i = 1; i <= pagesNumber; i++) {
-            let responseString = ''
-
+        // One request per page (retried only when the answer is empty), all pages at once. Requesting
+        // every page 3 times in series made long chapters exceed Paperback's time limit.
+        const fetchPage = async (i: number): Promise<string> => {
             for (let tr = 1; tr <= 3; tr++) {
                 const request = App.createRequest({
                     url: `${pageBase}/chapterfun.ashx?cid=${numericChapterId}&page=${i}&key=${secretKey}`,
@@ -145,14 +153,14 @@ export const parseChapterDetails = async ($: CheerioAPI, mangaId: string, chapte
                 })
 
                 const response = await source.requestManager.schedule(request, 1)
-                responseString = response.data
-                if (!responseString) {
-                    continue
-                } else {
-                    secretKey = ''
-                }
-
+                if (response.data) return response.data as string
             }
+            throw new Error(`Could not load page ${i} of this chapter`)
+        }
+
+        const responses = await Promise.all(Array.from({ length: pagesNumber }, (_, n) => fetchPage(n + 1)))
+
+        for (const responseString of responses) {
             const deobfuscatedScript = eval(responseString.replace('eval', '')).toString()
             const baseLinkStartPos = deobfuscatedScript.indexOf('pix=') + 5
             const baseLink = deobfuscatedScript.substring(deobfuscatedScript.indexOf('pix=') + 5, deobfuscatedScript.indexOf(';', baseLinkStartPos) - 1)
@@ -223,7 +231,7 @@ export const parseHomeSections = ($: CheerioAPI, sectionCallback: (section: Home
         const mangaArray: PartialSourceManga[] = []
         for (const manga of $('li', section.selector).toArray()) {
             const id = $('a', manga).attr('href')?.split('/manga/')[1]?.replace(/\//g, '')
-            const image: string = $('img', manga).first().attr('src') ?? ''
+            const image: string = secureUrl($('img', manga).first().attr('src'))
             const title: string = $('img', manga).first().attr('alt')?.trim() ?? ''
             const subtitle: string = $('.manga-list-1-item-subtitle', manga).text().trim()
 
@@ -251,7 +259,7 @@ export const parseHomeSections = ($: CheerioAPI, sectionCallback: (section: Home
     const latestManga: PartialSourceManga[] = []
     for (const manga of $('li', 'div.manga-list-4 ').toArray()) {
         const id = $('a', manga).attr('href')?.split('/manga/')[1]?.replace(/\//g, '')
-        const image: string = $('img', manga).first().attr('src') ?? ''
+        const image: string = secureUrl($('img', manga).first().attr('src'))
         const title: string = $('a', manga).attr('title')?.trim() ?? ''
         const subtitle: string = $('ul.manga-list-4-item-part > li', manga).first().text().trim()
 
@@ -274,7 +282,7 @@ export const parseSearch = ($: CheerioAPI): PartialSourceManga[] => {
 
     for (const manga of $('ul.manga-list-4-list > li').toArray()) {
         const id = $('a', manga).attr('href')?.split('/manga/')[1]?.replace(/\//g, '')
-        const image: string = $('img', manga).first().attr('src') ?? ''
+        const image: string = secureUrl($('img', manga).first().attr('src'))
         const title: string = $('a', manga).attr('title')?.trim() ?? ''
         const subtitle: string = $('a', $('p.manga-list-4-item-tip', manga).get(1)).text()
 
@@ -297,7 +305,7 @@ export const parseViewMore = ($: CheerioAPI, homepageSectionId: string): Partial
     if (homepageSectionId === 'latest_updates') {
         for (const manga of $('ul.manga-list-4-list > li').toArray()) {
             const id = $('a', manga).attr('href')?.split('/manga/')[1]?.replace(/\//g, '')
-            const image: string = $('img', manga).first().attr('src') ?? ''
+            const image: string = secureUrl($('img', manga).first().attr('src'))
             const title: string = $('a', manga).attr('title')?.trim() ?? ''
             const subtitle: string = $('ul.manga-list-4-item-part > li', manga).first().text().trim()
 
@@ -315,7 +323,7 @@ export const parseViewMore = ($: CheerioAPI, homepageSectionId: string): Partial
 
     for (const manga of $('li', $.html()).toArray()) {
         const id = $('a', manga).attr('href')?.split('/manga/')[1]?.replace(/\//g, '')
-        const image: string = $('img', manga).first().attr('src') ?? ''
+        const image: string = secureUrl($('img', manga).first().attr('src'))
         const title: string = $('img', manga).first().attr('alt')?.trim() ?? ''
         const subtitle: string = $('p.manga-list-1-item-subtitle', manga).text().trim()
 
